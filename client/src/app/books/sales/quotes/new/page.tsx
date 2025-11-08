@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import React from 'react';
 import { useEffect, useMemo, useState } from "react";
 import { fetchWithAuth } from "@/auth/tokenservice";
-
+import toast from "react-hot-toast";
 
 type Customer = {
   id: number;
@@ -76,6 +76,8 @@ export default function NewQuote() {
   const [subject, setSubject] = useState("");
   const [notes, setNotes] = useState("Looking forward to your business.");
   const [terms, setTerms] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
 
   const [quoteItems, setQuoteItems] = useState<QuoteItemRow[]>([
     { id: crypto.randomUUID(), itemId: null, name: "", qty: 1, rate: 0 },
@@ -196,62 +198,73 @@ export default function NewQuote() {
   };
 
   async function saveQuote(status: 'draft' | 'sent') {
-    if (!selectedCustomerId) {
-      alert("Please select a customer");
-      return;
-    }
-    if (!dealno) {
-      alert("Please enter deal number");
-      return;
-    }
-    if (!quoteDate || !expiryDate) {
-      alert("Please enter start and end date");
-      return;
-    }
+    setIsLoading(true);
+  if (!selectedCustomerId) {
+    toast.error("Please select a customer");
+    return;
+  }
+  if (!dealno) {
+    toast.error("Please enter deal number");
+    return;
+  }
+  if (!quoteDate || !expiryDate) {
+    toast.error("Please enter start and end date");
+    return;
+  }
 
-    try {
-      // Post deal info first
-      const dealRes = await fetchWithAuth("https://web-production-6baf3.up.railway.app/api/deals/", {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customer_id: selectedCustomerId, deal_no: dealno, start_date: quoteDate, end_date: expiryDate })
-      });
-
-      if (!dealRes.ok) {
-        const err = await dealRes.json();
-        alert(`Failed to create deal: ${JSON.stringify(err)}`);
-        return;
-      }
-
-      const dealData = await dealRes.json();
-
-      // Post quote with deal_id returned by backend
-      const payload = {
+  try {
+    // Post deal info first
+    const dealRes = await fetchWithAuth("https://web-production-6baf3.up.railway.app/api/deals/", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         customer_id: selectedCustomerId,
-        deal_id: dealData.id,
-        quote_number: quoteNumber,
-        quote_date: quoteDate,
-        expiry_date: expiryDate,
-        salesperson,
-        project_name: projectName,
-        subject,
-        customer_notes: notes,
-        terms: terms,
-        subtotal: subTotal.toFixed(2),
-        discount: discountPct.toFixed(2),
-        tax_type: taxType,
-        tax_percentage: taxPct.toString(),
-        adjustment: adjustment,
-        total_amount: total.toFixed(2),
-        status,
-        item_details: quoteItems.filter(item => item.itemId).map(item => ({
-          item_id: item.itemId!,
-          quantity: item.qty,
-          rate: item.rate,
-          amount: (item.qty * item.rate).toFixed(2),
-          sales_description: item.sales_description ?? '',
-        })),
-      };
+        deal_no: dealno,
+        start_date: quoteDate,
+        end_date: expiryDate
+      })
+    });
+
+    if (!dealRes.ok) {
+      const err = await dealRes.json();
+      toast.error(`Failed to create deal: ${JSON.stringify(err)}`);
+      return;
+    }
+    const dealData = await dealRes.json();
+
+    // Compute total in words function (adjust as per requirements)
+    function numberToWords(num: number) {
+      return num.toFixed(2) + " only";
+    }
+
+
+    // Post quote with deal_id returned by backend
+    const payload = {
+      customer_id: selectedCustomerId,
+      deal_id: dealData.id,
+      quote_number: quoteNumber,
+      quote_date: quoteDate,
+      expiry_date: expiryDate,
+      salesperson,
+      project_name: projectName,
+      subject,
+      customer_notes: notes,
+      terms: terms,
+      subtotal: subTotal.toFixed(2),
+      discount: discountPct.toFixed(2),
+      tax_type: taxType,
+      tax_percentage: taxPct.toString(),
+      adjustment: adjustment,
+      total_amount: total.toFixed(2),
+      status,
+      item_details: quoteItems.filter(item => item.itemId).map(item => ({
+        item_id: item.itemId!,
+        quantity: item.qty,
+        rate: item.rate,
+        amount: (item.qty * item.rate).toFixed(2),
+        sales_description: item.sales_description ?? '',
+      })),
+    };
 
       const quoteRes = await fetchWithAuth("https://web-production-6baf3.up.railway.app/api/quotes/", {
         method: 'POST',
@@ -261,17 +274,87 @@ export default function NewQuote() {
 
       if (!quoteRes.ok) {
         const err = await quoteRes.json();
-        alert(`Failed to save quote: ${JSON.stringify(err)}`);
+        toast.error(`Failed to save quote: ${JSON.stringify(err)}`);
         return;
       }
 
-      alert("Quote saved successfully");
+      const savedQuote = await quoteRes.json();
+      // Transform the saved quote to match backend PDF expect format
+    const pdfPayload = {
+      customer_id: savedQuote.customer.id,
+      document_number: savedQuote.quote_number,
+      document_date: savedQuote.quote_date,
+      place_of_supply: savedQuote.customer.billing_state,
+      items: savedQuote.item_details.map((item: any) => ({
+        name: itemsList.find(i => i.id === item.item_id)?.name ?? "",
+        hsn: item.hsn_code || "",
+        quantity: item.quantity,
+        rate: Number(item.rate),
+        amount: Number(item.amount)
+      })),
+      totals: {
+        subtotal: Number(savedQuote.subtotal),
+        cgst: 0,
+        sgst: 0,
+        total: Number(savedQuote.total_amount)
+      },
+      total_in_words: numberToWords(Number(savedQuote.total_amount)),
+      notes: [savedQuote.customer_notes || ""],
+      bank_details: {
+        name: "GLONIX ELECTRONICS PRIVATE LIMITED",
+        number: "1234567890",
+        bank_name: "HDFC Bank",
+        ifsc: "HDFC0001234",
+        swift: "HDFCINBBXXX"
+      }
+    };
+
+    // Show loading toast - assign it an id so you can dismiss specifically
+  const loadingToastId = toast.loading('Generating PDF, please wait...');
+
+    // Call PDF generation endpoint
+    const pdfRes = await fetchWithAuth("https://web-production-6baf3.up.railway.app/api/generate-pdf/", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        document_type: 'quote',
+        document_data: pdfPayload
+      })
+    });
+    toast.dismiss(loadingToastId);
+
+    if (!pdfRes.ok) {
+      let errorMsg = "Failed to generate PDF";
+      try {
+        const errorData = await pdfRes.json();
+        errorMsg += `: ${JSON.stringify(errorData)}`;
+      } catch {
+        // ignore
+      }
+      toast.error(errorMsg);
+      return;
+    }
+
+    const blob = await pdfRes.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quote_${savedQuote.quote_number}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+
+      toast.success("Quote saved successfully");
       router.push("/books/sales/quotes");
 
     } catch (error) {
-      alert("An error occurred. Please try again.");
+      toast.error("An error occurred. Please try again.");
       console.error(error);
     }
+    finally {
+    setIsLoading(false);  // Always reset loading state here
+  }
   }
 
 
@@ -497,22 +580,21 @@ export default function NewQuote() {
 
         {/* Footer buttons */}
         <div className="flex mt-5 flex-wrap justify-end gap-3">
-          <button onClick={() => saveQuote("draft")} className="px-4 py-2 border rounded-lg hover:bg-green-100">
+          <button onClick={() => saveQuote("draft")}
+          disabled={isLoading}
+          className="px-4 py-2 border rounded-lg hover:bg-green-100">
             Save as Draft
           </button>
           <button
             onClick={() => saveQuote("sent")}
+            disabled={isLoading}
             className="px-4 py-2 text-white bg-green-600 rounded-lg shadow hover:bg-green-700"
           >
             Save and Send
           </button>
-          {/* <button
-            onClick={handleDownload}
-            className="px-4 py-2 text-white bg-blue-600 rounded-lg shadow hover:bg-blue-700"
-          >
-            Download PDF
-          </button> */}
-          <button onClick={() => router.push("/books/sales/quotes")} className="px-4 py-2 border rounded-lg hover:bg-red-100">
+          <button onClick={() => router.push("/books/sales/quotes")} 
+          disabled={isLoading}
+          className="px-4 py-2 border rounded-lg hover:bg-red-100">
             Cancel
           </button>
         </div>

@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "server.core.apps.CoreConfig",
+    "server.crm.apps.CrmConfig",
     "server.core.banking.apps.BankingConfig",
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
@@ -92,7 +93,6 @@ CORS_ALLOWED_ORIGINS = [
     "https://web-production-6baf3.up.railway.app"
     # Add other addresses if needed
 ]
-
 
 ROOT_URLCONF = "server.server.urls"
 

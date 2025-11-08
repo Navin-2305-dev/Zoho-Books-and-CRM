@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Card from '@/components/Card';
 import { Book, LayoutDashboard } from 'lucide-react';
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -57,7 +57,7 @@ export default function DashboardPage() {
         <Card
           title="CRM"
           subtitle="Workflow Management"
-          route="/crm"
+          route="/crm/pipelines/dashboard"
           icon={<LayoutDashboard className="w-12 h-12" />}
         />
       </div>

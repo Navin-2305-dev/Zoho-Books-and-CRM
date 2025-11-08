@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { fetchWithAuth } from "@/auth/tokenservice";
+import Breadcrumb from "@/app/breadcrumb";
+
 
 interface Item {
   id: number;
@@ -33,6 +35,7 @@ export default function LowStockTable() {
 
   return (
     <div className="p-8 bg-white rounded-lg shadow-lg max-w-5xl mx-auto">
+      <Breadcrumb />
       <h2 className="text-3xl font-extrabold mb-6 text-brand-primary border-b-4 border-brand-accent pb-2 text-center">
         Low Stock Items
       </h2>

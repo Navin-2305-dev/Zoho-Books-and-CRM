@@ -35,4 +35,5 @@ urlpatterns = [
         TokenRefreshView.as_view(),
         name="token_refresh",
     ),
+    path('api/crm/', include('server.crm.urls', namespace='crm')),
 ]

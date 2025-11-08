@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/auth/tokenservice";
 import { FaEnvelope, FaPhone, FaUser } from "react-icons/fa";
+import toast from "react-hot-toast";
 
 type ContactPerson = {
   salutation?: string;
@@ -67,6 +68,7 @@ type Quote = {
   customer: Customer;
   quote_number: string;
   reference_number: string;
+  deal_no:string;
   quote_date: string;
   expiry_date: string;
   salesperson: string;
@@ -164,9 +166,12 @@ export default function QuoteDetailPage() {
           Back
         </button>
       </div>
+      <h2 className="text-xl font-semibold text-green-800">
+          Deal No: {quote.deal_no}
+        </h2>
 
       {/* Associated Customer Info */}
-      <div className="mb-6">
+      <div className="mt-4 mb-6">
         <h3 className="font-semibold text-green-700 mb-2">Customer Info</h3>
         <div className="flex gap-6">
           <div className="flex items-center gap-2 text-green-700">
@@ -186,10 +191,10 @@ export default function QuoteDetailPage() {
           Type: {quote.customer.customer_type === "business" ? "Business" : "Individual"}
         </div>
         <div className="text-sm mt-4">
-  GST Number: {getGSTNumber(quote.customer.custom_fields) ?? "N/A"}
-</div>
-
+        GST Number: {getGSTNumber(quote.customer.custom_fields) ?? "N/A"}
       </div>
+      </div>
+
 
       {/* Quote Details */}
       <div className="mt-6">
